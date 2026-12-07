@@ -1,13 +1,22 @@
+import { useState } from 'react'
 import { ArrayPanel } from '../features/array'
 import { DownloadPanel, filename, originalImage } from '../features/delivery'
-import { FocusPanel } from '../features/focus'
+import { ConflictInspector, FocusPanel, FocusPlanPanel } from '../features/focus'
 import { Filmstrip, ImportControls } from '../features/photos'
 import { AperturePanel, PreviewPane } from '../features/preview'
 import { useLab } from './useLab'
 
 export function Workspace() {
   const lab = useLab()
-  const { collection, selected, optics, composite } = lab
+  const { collection, selected, optics, composite, plan } = lab
+  const [inspectorId, setInspectorId] = useState<string | null>(null)
+  const inspectorPoint = lab.points.find(point => point.id === inspectorId) ?? null
+  const conflictIds = new Set(plan?.conflicts.map(conflict => conflict.pointId) ?? [])
+
+  function inspect(id: string) {
+    lab.selectPoint(id)
+    setInspectorId(id)
+  }
 
   return <div className="workspace">
     <header className="masthead">
@@ -27,18 +36,26 @@ export function Workspace() {
       <div className="workspace-grid">
         <div className="canvas-column">
           <PreviewPane frame={selected} image={composite.visible} mode={lab.mode} show={lab.setMode}
-            pending={!composite.fresh} pickActive={lab.pickActive} pick={lab.pick} onPick={lab.chooseFocus} />
+            pending={!composite.fresh} pickActive={lab.pickActive} points={lab.points}
+            activePointId={lab.activePointId} conflictIds={conflictIds}
+            onPick={lab.chooseFocus} onSelectPoint={inspect} />
           <Filmstrip collection={collection} selected={selected.id} choose={lab.chooseFrame} />
         </div>
         <aside className="controls" aria-label="取景与导出控制">
           <ArrayPanel collection={collection} view={optics.view} selected={selected.id} move={lab.move} />
-          <FocusPanel plane={optics.plane} pick={lab.pick} pickActive={lab.pickActive} setPlane={lab.manualFocus} toggle={lab.togglePick} />
+          <FocusPanel plane={optics.plane} pickActive={lab.pickActive} hasPoints={lab.points.length > 0}
+            manualOverride={lab.manualOverride} setPlane={lab.manualFocus} toggle={lab.togglePick} />
+          <FocusPlanPanel points={lab.points} plan={plan} fitMode={lab.fitMode}
+            activePointId={lab.activePointId} manualOverride={lab.manualOverride}
+            select={lab.selectPoint} remove={lab.removePoint} clear={lab.clearPoints}
+            changeMode={lab.changeFitMode} inspectConflict={inspect} reconfirm={lab.reconfirm} />
           <AperturePanel aperture={optics.aperture} adjust={lab.adjustAperture} />
           <DownloadPanel image={lab.mode === 'original' ? originalImage(selected, collection.id) : composite.fresh}
             name={filename(optics, lab.mode, selected)} />
         </aside>
       </div>
-      <p className="help">导入预校正的同尺寸 9 张照片。文件名顺序应对应阵列左上到右下。</p>
+      <p className="help">导入预校正的同尺寸 9 张照片。文件名顺序应对应阵列左上到右下。多点选焦后，预览与下载统一使用重新确认的焦面。</p>
     </main> : lab.busy && <main className="opening" role="status">正在载入示例照片…</main>}
+    {collection && <ConflictInspector collection={collection} point={inspectorPoint} onClose={() => setInspectorId(null)} />}
   </div>
 }

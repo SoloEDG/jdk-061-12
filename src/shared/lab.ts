@@ -24,11 +24,7 @@ export type Optics = Readonly<{
   aperture: number
 }>
 
-export type FocusPick = Readonly<{
-  at: Point
-  plane: number
-  confidence: number
-}>
+export type DepthRange = Readonly<{ min: number; max: number }>
 
 export type Composite = Readonly<{
   key: string

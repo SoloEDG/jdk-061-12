@@ -1,10 +1,10 @@
-import type { FocusPick } from '../../../shared/lab'
 import { planeRange, presets } from '../model/plane'
 
-export function FocusPanel({ plane, pick, pickActive, setPlane, toggle }: {
+export function FocusPanel({ plane, pickActive, hasPoints, manualOverride, setPlane, toggle }: {
   plane: number
-  pick: FocusPick | null
   pickActive: boolean
+  hasPoints: boolean
+  manualOverride: boolean
   setPlane: (value: number) => void
   toggle: () => void
 }) {
@@ -15,9 +15,13 @@ export function FocusPanel({ plane, pick, pickActive, setPlane, toggle }: {
       onChange={event => setPlane(event.currentTarget.valueAsNumber)} />
     <div className="presets">{presets.map(preset => <button type="button" key={preset.name}
       aria-pressed={plane === preset.value} onClick={() => setPlane(preset.value)}>{preset.name}</button>)}</div>
-    <button className="focus-toggle" type="button" aria-pressed={pickActive} onClick={toggle}><span aria-hidden="true">⊕</span> {pickActive ? '取消画面选焦' : '在画面选焦'}</button>
-    <p role="status">{pick
-      ? pick.confidence >= 0.12 ? `照片支持度 ${Math.round(pick.confidence * 100)}%` : '该点跨照片证据不足。可试邻近纹样。'
-      : pickActive ? '点选画面中有纹样的区域。' : '也可用方向键精细调整焦平面。'}</p>
+    <button className="focus-toggle" type="button" aria-pressed={pickActive} onClick={toggle}><span aria-hidden="true">⊕</span> {pickActive ? '关闭画面选焦' : '在画面选焦'}</button>
+    <p role="status">{pickActive
+      ? `点选书页与书脊上的文字（最多 ${8} 个对焦点）。`
+      : manualOverride
+        ? '滑杆已手动覆盖规划焦面，可在景深规划里重新确认。'
+        : hasPoints
+          ? '焦面由景深规划确认，滑杆仍可随时手动调整。'
+          : '也可用方向键精细调整焦平面。'}</p>
   </section>
 }

@@ -1,17 +1,24 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { MouseEvent } from 'react'
 import { pixelsToCanvas } from '../../../shared/canvas'
-import type { Capture, Composite, FocusPick, Point } from '../../../shared/lab'
+import type { Capture, Composite, Point } from '../../../shared/lab'
+import type { PlannedPoint } from '../../focus'
 
-export function PreviewPane({ frame, image, mode, show, pending, pickActive, pick, onPick }: {
+const dotColors = ['#ff9d83', '#8fd3ff', '#b8f09d', '#f2d57e', '#d6a6f0', '#ffb3d1']
+
+export function PreviewPane({ frame, image, mode, show, pending, pickActive, points, activePointId, conflictIds,
+  onPick, onSelectPoint }: {
   frame: Capture
   image: Composite | null
   mode: 'refocus' | 'original'
   show: (mode: 'refocus' | 'original') => void
   pending: boolean
   pickActive: boolean
-  pick: FocusPick | null
+  points: readonly PlannedPoint[]
+  activePointId: string | null
+  conflictIds: ReadonlySet<string>
   onPick: (point: Point, mode: 'refocus' | 'original') => void
+  onSelectPoint: (id: string) => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const shown = mode === 'original' ? frame : image
@@ -39,8 +46,22 @@ export function PreviewPane({ frame, image, mode, show, pending, pickActive, pic
     <div className={pickActive ? 'picture picking' : 'picture'} style={{ aspectRatio: frame.width + '/' + frame.height }}>
       <canvas aria-label={mode === 'original' ? '所选原照' : '按当前视角和焦平面重建的照片'} data-mode={mode}
         ref={canvas} hidden={!shown} onClick={focusAt} />
-      {pick && mode === 'refocus' && <span className="target-mark" aria-hidden="true"
-        style={{ left: (pick.at.x / frame.width) * 100 + '%', top: (pick.at.y / frame.height) * 100 + '%' }} />}
+      {points.map((point, index) => {
+        const conflict = conflictIds.has(point.id)
+        const active = point.id === activePointId
+        return <button key={point.id} type="button"
+          className={`target-mark d${index % dotColors.length} ${active ? 'active' : ''} ${conflict ? 'conflict' : ''}`}
+          style={{
+            left: (point.analysis.at.x / frame.width) * 100 + '%',
+            top: (point.analysis.at.y / frame.height) * 100 + '%',
+            ['--dot' as string]: dotColors[index % dotColors.length],
+          }}
+          aria-label={`对焦点 ${index + 1}${conflict ? '，存在冲突，点击核对' : ''}`}
+          onClick={() => onSelectPoint(point.id)}>
+          <span className="mark-index">{index + 1}</span>
+          {conflict && <span className="mark-warning" aria-hidden="true">!</span>}
+        </button>
+      })}
       {!shown && <aside>正在重建画面</aside>}
     </div>
     <div className="preview-foot">
